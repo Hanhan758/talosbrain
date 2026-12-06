@@ -1,0 +1,22 @@
+name: "✨ 三轨贡献 / 改进建议"
+description: "提交模板改进、新手 FAQ、Bug 反馈或领域工作流共建想法"
+title: "[共建] "
+body:
+  - type: dropdown
+    id: track
+    attributes:
+      label: 所属贡献轨道
+      options:
+        - 核心构建者（脚本 / 模板 / 工作流 PR）
+        - 质量守门员（Bug 复现 / 跨平台边界测试）
+        - 共建传播者（新手 FAQ / 实战复盘笔记 / 文档优化）
+    validations:
+      required: true
+
+  - type: textarea
+    id: detail
+    attributes:
+      label: 贡献内容或建议详情
+      placeholder: "请描述你遇到的问题、复盘笔记链接或希望补充的模板/工作流……"
+    validations:
+      required: true

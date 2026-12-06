@@ -1,0 +1,54 @@
+# START HERE · 10 分钟搭出你的 TalosBrain 个人第二外脑
+
+欢迎来到 **外脑玩家 / Haaper 星链实验室**！  
+这份指南专为「第一次搭建个人知识库」的朋友设计——**不需要懂编程**，只要跟着下面 4 步走完，你就能在自己电脑上跑通「建库 → 写笔记 → 检索」最小闭环，并推进社区的开源解锁条 `+1`。
+
+---
+
+## 第 1 步：用 Obsidian 打开你的空白外脑（3 分钟）
+
+1. 如果电脑上还没有 Obsidian，先到官网免费下载安装：https://obsidian.md/
+2. 将本仓库中的 `vault-template/` 文件夹复制到你想存放知识的位置（例如 `桌面/MyBrain` 或 `文档/MyBrain`）。
+   - *如果你习惯用终端，也可以直接运行一键初始化脚本（macOS / Windows 通用）：*
+     ```bash
+     python3 scripts/init_brain.py --target ~/MyBrain
+     ```
+3. 打开 Obsidian → 点击 **「打开本地仓库（Open folder as vault）」** → 选择刚刚复制好的 `MyBrain` 文件夹。
+4. 看到左侧出现 `00-收件箱`、`01-项目`、`02-领域与知识`、`03-复盘与洞察`、`99-模板` 五个目录，第 1 步就完成了！
+
+---
+
+## 第 2 步：用你常用的 AI 跑通第 1 次闭环（4 分钟）
+
+任选你手头最顺手的一种 AI 工具：
+
+### 方式 A：使用 Claude Code / Codex / Cursor / Antigravity
+1. 确保 `workflows/AGENTS.md` 已经放在你的 `MyBrain` 根目录（用 `init_brain.py` 创建的库会自动带好；手动复制的用户请把 `workflows/AGENTS.md` 复制到 `MyBrain/AGENTS.md`）。
+2. 在你的 AI 工具中打开 `MyBrain` 目录，直接发给它这句话：
+   > 请阅读根目录的 `AGENTS.md` 和 `DIRECTORY-SPEC.md`，帮我在 `00-收件箱/` 里新建一条今天的测试笔记，主题是「我为什么想搭自己的第二外脑」，然后再帮我检索整个知识库里提到「星链」或「收件箱」的内容。
+
+### 方式 B：使用豆包 / DeepSeek / ChatGPT 等网页 AI（纯小白推荐）
+1. 打开本仓库中的 [workflows/PROMPTS.md](workflows/PROMPTS.md)，复制 **「提示词 1：碎片想法整理成标准笔记」**。
+2. 粘贴到你的 AI 对话框里，随便输入 3 句你最近在思考的事。
+3. 把 AI 生成的 Markdown 内容复制出来，在 Obsidian 的 `00-收件箱/` 新建一篇笔记粘进去。
+4. 按快捷键 `Cmd + Shift + F`（macOS）或 `Ctrl + Shift + F`（Windows）搜索笔记里的一个关键词，能秒搜出来，闭环就通了！
+
+---
+
+## 第 3 步：记下 1 个真实体验或卡点（2 分钟）
+
+不需要写长篇大论，只需要记录两样东西：
+- 你的目录截图（注意**不要暴露任何个人隐私、密码或客户信息**）；
+- 一句真实感受：哪一步最顺滑？或者哪一步让你卡住了、看不懂？
+
+> 真实卡点比夸奖更有价值——每一个卡点都会帮后面的新人少踩一次坑。
+
+---
+
+## 第 4 步：提交实测打卡，点亮贡献墙（1 分钟）
+
+1. 打开本仓库的 **[新建 Issue 页面](https://github.com/Hanhan758/talosbrain/issues/new/choose)**；
+2. 选择 **「🚀 TalosBrain v1 实测打卡（解锁 +1）」**，填完提交即可；
+3. 如果暂时没有 GitHub 账号，也可以直接回到 [Haaper 星链实验室门户](https://hanhan758.github.io/haaper-starlink-portal/) 点击 **「复制上墙打卡」**，发到星链搭脑新手群，由志愿者帮你同步登记。
+
+核验通过后，星链门户的 **「分步解锁进度条」会自动 +1**，达到 **20 份真机实测** 时，我们将全开源高阶自动化插件与跨宿主 Skill 套件！

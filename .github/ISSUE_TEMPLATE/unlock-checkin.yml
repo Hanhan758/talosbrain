@@ -1,0 +1,72 @@
+name: "🚀 TalosBrain v1 实测打卡（解锁 +1）"
+description: "跑通 10 分钟搭脑最小闭环后提交实测报告，核验后推进全员开源解锁条 +1 并登上贡献墙"
+title: "[实测打卡] "
+labels: ["starlink:guardian"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢参与 **外脑玩家 / Haaper 星链实验室** 第一枪实测！
+        请勿在截图或正文中包含任何个人隐私、API Key 或客户机密。
+        核验通过后，维护者会为你打上 `starlink:unlock` 标签，门户解锁进度条将在下次同步自动 +1。
+
+  - type: dropdown
+    id: role
+    attributes:
+      label: 你当前的阶段
+      options:
+        - 纯小白
+        - 知识工作者
+        - 开发者
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: 操作系统
+      options:
+        - macOS
+        - Windows
+        - Linux
+    validations:
+      required: true
+
+  - type: dropdown
+    id: ai_tool
+    attributes:
+      label: 使用的 AI 工具
+      options:
+        - Claude Code
+        - Codex
+        - Cursor / Antigravity
+        - 豆包 / DeepSeek / 通用网页 AI
+        - 其他
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 最小闭环完成情况
+      options:
+        - label: 已下载或初始化 TalosBrain v1 空白外脑并在 Obsidian 中打开
+          required: true
+        - label: 已跑通至少 1 次「写笔记 → 检索」最小闭环
+          required: true
+
+  - type: textarea
+    id: feedback
+    attributes:
+      label: 真实体验 / 卡点 / 改进建议
+      placeholder: "例如：第 2 步很顺滑；但在 Windows 下打开目录时有一点困惑……（欢迎直接拖入脱敏后的目录截图）"
+    validations:
+      required: true
+
+  - type: input
+    id: wall_name
+    attributes:
+      label: 贡献墙署名（选填，默认使用你的 GitHub 用户名）
+      placeholder: "例如：张三 / 小明"
+    validations:
+      required: false
