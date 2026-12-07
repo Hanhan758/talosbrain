@@ -9,9 +9,14 @@
 
 1. 如果电脑上还没有 Obsidian，先到官网免费下载安装：https://obsidian.md/
 2. 将本仓库中的 `vault-template/` 文件夹复制到你想存放知识的位置（例如 `桌面/MyBrain` 或 `文档/MyBrain`）。
-   - *如果你习惯用终端，也可以直接运行一键初始化脚本（macOS / Windows 通用）：*
+   - *如果你习惯用终端，也可以直接运行一键初始化脚本（macOS / Linux / Windows 通用）：*
      ```bash
+     # macOS / Linux
      python3 scripts/init_brain.py --target ~/MyBrain
+     ```
+     ```powershell
+     # Windows（PowerShell / CMD）：命令是 python，不是 python3；CMD 下把 $env:USERPROFILE 换成 %USERPROFILE%
+     python scripts\init_brain.py --target "$env:USERPROFILE\MyBrain"
      ```
 3. 打开 Obsidian → 点击 **「打开本地仓库（Open folder as vault）」** → 选择刚刚复制好的 `MyBrain` 文件夹。
 4. 看到左侧出现 `00-收件箱`、`01-项目`、`02-领域与知识`、`03-复盘与洞察`、`99-模板` 五个目录，第 1 步就完成了！
