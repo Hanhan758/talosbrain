@@ -28,9 +28,15 @@
 1. **获取基础包**：点击本页右上角绿色按钮 `Code` → `Download ZIP` 解压（或 `git clone https://github.com/Hanhan758/talosbrain.git`）。
 2. **初始化外脑库**（二选一）：
    - **纯小白零命令**：直接把 `vault-template/` 文件夹复制到你想存放知识的位置（如桌面或文档目录），改名为 `MyBrain`，用 [Obsidian](https://obsidian.md/) 选择「打开文件夹作为仓库」即可。
-   - **命令行一键建库**（macOS / Windows 通用，需 Python 3）：
+     > ⚠️ `AGENTS.md` 不在 `vault-template/` 里。走这条路线的话，请额外把 `workflows/AGENTS.md` 复制成 `MyBrain/AGENTS.md`，否则第 2 步「方式 A」会因为根目录缺协议文件而卡住（用 `init_brain.py` 建库的会自动带好）。
+   - **命令行一键建库**（macOS / Linux / Windows 通用，需 Python 3）：
      ```bash
+     # macOS / Linux
      python3 scripts/init_brain.py --target ~/MyBrain
+     ```
+     ```powershell
+     # Windows（PowerShell / CMD）：命令是 python，不是 python3
+     python scripts\init_brain.py --target "$env:USERPROFILE\MyBrain"
      ```
 3. **接入你常用的 AI 工具**：
    - 使用 **Claude Code / Codex / Cursor / Antigravity**：将 `workflows/AGENTS.md` 留在你的外脑根目录（`init_brain.py` 会自动复制），直接在目录内对话即可。
