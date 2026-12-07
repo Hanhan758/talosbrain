@@ -27,17 +27,26 @@
 
 1. **获取基础包**：点击本页右上角绿色按钮 `Code` → `Download ZIP` 解压（或 `git clone https://github.com/Hanhan758/talosbrain.git`）。
 2. **初始化外脑库**（二选一）：
-   - **纯小白零命令**：直接把 `vault-template/` 文件夹复制到你想存放知识的位置（如桌面或文档目录），改名为 `MyBrain`，用 [Obsidian](https://obsidian.md/) 选择「打开文件夹作为仓库」即可。
-   - **命令行一键建库**（macOS / Windows 通用，需 Python 3）：
+   - **手动建库（不用命令）**：把 `vault-template/` 复制到你想存放知识的位置，改名为 `MyBrain`。如果要用 Claude Code、Codex、Cursor 或 Antigravity，再从基础包复制 `workflows/AGENTS.md` 到 `MyBrain/AGENTS.md`。
+   - **命令行一键建库**：安装 Python 3 后，在基础包根目录（能看到 `scripts/` 的目录）选择对应命令。
+   - macOS（终端）：
      ```bash
-     python3 scripts/init_brain.py --target ~/MyBrain
+     python3 scripts/init_brain.py --target "$HOME/MyBrain"
      ```
+   - Windows（PowerShell）：
+     ```powershell
+     python .\scripts\init_brain.py --target "$HOME\MyBrain"
+     ```
+
+   如果要放到其他位置，替换目标路径即可，例如 Windows 的 `E:\MyBrain`。请选一个还不存在的文件夹；已手动复制好模板的话，不用再跑初始化脚本。
+
+   完成后，用 [Obsidian](https://obsidian.md/) 的「打开本地仓库」选择 `MyBrain`。
 3. **接入你常用的 AI 工具**：
-   - 使用 **Claude Code / Codex / Cursor / Antigravity**：将 `workflows/AGENTS.md` 留在你的外脑根目录（`init_brain.py` 会自动复制），直接在目录内对话即可。
+   - 使用 **Claude Code / Codex / Cursor / Antigravity**：在 AI 工具中打开 `MyBrain`，确认根目录已有 `AGENTS.md`（命令行建库会自动复制），再开始对话。
    - 使用 **豆包 / DeepSeek / ChatGPT 等网页 AI**：直接复制 `workflows/PROMPTS.md` 中的提示词，把你的碎片想法转成标准笔记存进 `00-收件箱/`。
-4. **提交实测打卡，推进解锁进度 +1**：
-   - 前往本仓库 [Issues → 新建 Issue](https://github.com/Hanhan758/talosbrain/issues/new/choose)，选择 **「🚀 TalosBrain v1 实测打卡（解锁 +1）」** 提交你的体验或卡点；
-   - 核验通过并打上 `starlink:unlock` 标签后，星链门户的开源解锁条会自动 +1，你也将永久登上 **三轨贡献墙**。
+4. **提交实测，或告诉我们卡在哪**：
+   - 已跑通「写笔记 → 检索」：提交 [TalosBrain v1 实测打卡](https://github.com/Hanhan758/talosbrain/issues/new?template=unlock-checkin.yml)，等待核验。
+   - 还没跑通：用 [三轨贡献 / 改进建议](https://github.com/Hanhan758/talosbrain/issues/new?template=contribution.yml) 选「质量守门员」，写下系统、版本（或下载来源）、建库方式、卡住的步骤和看到的提示。没跑通也欢迎反馈。
 
 ---
 
