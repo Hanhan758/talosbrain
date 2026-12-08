@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  TalosBrain Windows PowerShell 一行安装与原地无损升级脚本
+  TalosBrain Windows PowerShell 一行安装与原地无损升级脚本（全量架构版）
 .EXAMPLE
   irm https://raw.githubusercontent.com/Hanhan758/talosbrain/main/install.ps1 | iex
   .\install.ps1 -Target "$env:USERPROFILE\TalosBrain" -Version latest -Json
@@ -54,7 +54,7 @@ try {
   } else {
     $ApiUrl = if ($Version -eq "latest") { "https://api.github.com/repos/$Repo/releases/latest" } else { "https://api.github.com/repos/$Repo/releases/tags/$Version" }
     Write-Log "正在查询 GitHub Release ($Version)..."
-    $Rel = Invoke-RestMethod -Uri $ApiUrl -Headers @{ "User-Agent" = "talosbrain-installer/1.0" }
+    $Rel = Invoke-RestMethod -Uri $ApiUrl -Headers @{ "User-Agent" = "talosbrain-installer/1.2" }
     $ResolvedVersion = $Rel.tag_name
     $ZipAsset = $Rel.assets | Where-Object { $_.name -match '^talosbrain-bundle-.*\.zip$' } | Select-Object -First 1
     $ShaAsset = $Rel.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
@@ -82,11 +82,12 @@ try {
   $FirstDir = Get-ChildItem -Directory $ExtractDir | Select-Object -First 1
   $SrcRoot = if ($FirstDir) { $FirstDir.FullName } else { $ExtractDir }
 
+  $PreservedSoulLocks = ""
   if ($IsUpgrade) {
     $Ts = Get-Date -Format "yyyyMMdd-HHmmss"
     $BackupPath = Join-Path $TargetDir ".talos\backups\$Ts"
     New-Item -ItemType Directory -Path $BackupPath -Force | Out-Null
-    foreach ($Rel in @(".obsidian\plugins\talos-brain", "System\organs", "System\contracts", "System\guides", "System\computations", "bin")) {
+    foreach ($Rel in @(".obsidian\plugins\talos-brain", "System\organs", "System\contracts", "System\guides", "System\computations", "System\schedules", "bin")) {
       $SrcCur = Join-Path $TargetDir $Rel
       if (Test-Path $SrcCur) {
         $DstCur = Join-Path $BackupPath $Rel
@@ -94,13 +95,21 @@ try {
         Copy-Item -Recurse -Force $SrcCur $DstCur
       }
     }
+    $UserLocks = Join-Path $TargetDir "System\contracts\soul-locks.json"
+    if (Test-Path $UserLocks) {
+      $LocksRaw = Get-Content -Raw -Encoding UTF8 $UserLocks
+      if ($LocksRaw -notmatch '"human:Haaper"') {
+        $PreservedSoulLocks = Join-Path $TmpDir "soul-locks.user.json"
+        Copy-Item -Force $UserLocks $PreservedSoulLocks
+      }
+    }
     Write-Log "已备份旧系统托管区至 $BackupPath"
   } else {
     New-Item -ItemType Directory -Path $TargetDir -Force | Out-Null
   }
 
-  # 同步系统托管区（保护用户 data.json）
-  foreach ($Rel in @("System\organs", "System\contracts", "System\guides", "System\computations", "bin")) {
+  # 同步系统托管区（保护用户 data.json 与个人笔记）
+  foreach ($Rel in @("System\organs", "System\contracts", "System\guides", "System\computations", "System\schedules", "bin")) {
     $SrcItem = Join-Path $SrcRoot $Rel
     if (Test-Path $SrcItem) {
       $DstItem = Join-Path $TargetDir $Rel
@@ -109,7 +118,11 @@ try {
       Copy-Item -Recurse -Force $SrcItem $DstItem
     }
   }
+  if ($PreservedSoulLocks -and (Test-Path $PreservedSoulLocks)) {
+    Copy-Item -Force $PreservedSoulLocks (Join-Path $TargetDir "System\contracts\soul-locks.json")
+  }
 
+  # 同步预编译插件与 Obsidian 预设（升级时保护 data.json 与已有配置）
   $PluginDst = Join-Path $TargetDir ".obsidian\plugins\talos-brain"
   New-Item -ItemType Directory -Path $PluginDst -Force | Out-Null
   foreach ($F in @("manifest.json", "main.js", "styles.css")) {
@@ -121,15 +134,17 @@ try {
   if ((-not (Test-Path $DataJsonDst)) -and (Test-Path $DataJsonSrc)) {
     Copy-Item -Force $DataJsonSrc $DataJsonDst
   }
-  $CommDst = Join-Path $TargetDir ".obsidian\community-plugins.json"
-  $CommSrc = Join-Path $SrcRoot ".obsidian\community-plugins.json"
-  if ((-not (Test-Path $CommDst)) -and (Test-Path $CommSrc)) {
-    Copy-Item -Force $CommSrc $CommDst
+  foreach ($Cfg in @("community-plugins.json", "graph.json", "core-plugins.json", "app.json", "appearance.json")) {
+    $CfgDst = Join-Path $TargetDir ".obsidian\$Cfg"
+    $CfgSrc = Join-Path $SrcRoot ".obsidian\$Cfg"
+    if ((-not (Test-Path $CfgDst)) -and (Test-Path $CfgSrc)) {
+      Copy-Item -Force $CfgSrc $CfgDst
+    }
   }
 
-  # 仅首次建库写入用户数据区
+  # 用户数据区、身份/灵魂脚手架与跨 Agent 适配层
   if (-not $IsUpgrade) {
-    foreach ($D in @("00-收件箱", "01-日志", "02-洞察", "03-素材", "04-项目", "05-归档", "06-输出", "07-模板", "System\Identity")) {
+    foreach ($D in @("00-收件箱", "01-日志", "02-洞察", "03-素材", "04-项目", "05-归档", "06-输出", "07-模板", "System\Identity", "System\灵魂", ".claude", ".cursor", ".agents")) {
       $SrcD = Join-Path $SrcRoot $D
       $DstD = Join-Path $TargetDir $D
       if (Test-Path $SrcD) {
@@ -139,25 +154,82 @@ try {
         New-Item -ItemType Directory -Path $DstD -Force | Out-Null
       }
     }
-    foreach ($Doc in @("AGENTS.md", "PROMPTS.md", "pyproject.toml", ".gitignore")) {
+    foreach ($Doc in @("README.md", "AGENTS.md", "PROMPTS.md", "pyproject.toml", ".gitignore", ".mcp.json")) {
       $SrcDoc = Join-Path $SrcRoot $Doc
       $DstDoc = Join-Path $TargetDir $Doc
       if ((Test-Path $SrcDoc) -and (-not (Test-Path $DstDoc))) { Copy-Item -Force $SrcDoc $DstDoc }
     }
     $SysReadmeSrc = Join-Path $SrcRoot "System\_README.md"
     if (Test-Path $SysReadmeSrc) { Copy-Item -Force $SysReadmeSrc (Join-Path $TargetDir "System\_README.md") }
+  } else {
+    foreach ($D in @("System\灵魂", ".claude", ".cursor", ".agents")) {
+      $SrcD = Join-Path $SrcRoot $D
+      $DstD = Join-Path $TargetDir $D
+      if ((-not (Test-Path $DstD)) -and (Test-Path $SrcD)) {
+        New-Item -ItemType Directory -Path (Split-Path $DstD -Parent) -Force | Out-Null
+        Copy-Item -Recurse -Force $SrcD $DstD
+      }
+    }
+    foreach ($Doc in @("README.md", "pyproject.toml", ".gitignore", ".mcp.json")) {
+      $SrcDoc = Join-Path $SrcRoot $Doc
+      $DstDoc = Join-Path $TargetDir $Doc
+      if ((Test-Path $SrcDoc) -and (-not (Test-Path $DstDoc))) { Copy-Item -Force $SrcDoc $DstDoc }
+    }
   }
 
-  # 检测 Python 3.11+
+  # 检测 Python 3.11+ 并在 Full 模式执行本地适配层编译、MCP 配置与体检
   $EngineMode = "lite"
-  foreach ($PyCmd in @("py", "python", "python3")) {
-    if (Get-Command $PyCmd -ErrorAction SilentlyContinue) {
+  $PythonExe = ""
+  foreach ($PyCmd in @((Join-Path $TargetDir ".venv\Scripts\python.exe"), "py", "python", "python3")) {
+    $Found = Get-Command $PyCmd -ErrorAction SilentlyContinue
+    if ($Found) {
       try {
-        $ArgsPy = if ($PyCmd -eq "py") { @("-3", "-c", "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)") } else { @("-c", "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)") }
-        & $PyCmd @ArgsPy 2>$null
-        if ($LASTEXITCODE -eq 0) { $EngineMode = "full"; break }
+        $ArgsPy = if ($PyCmd -eq "py") {
+          @("-3", "-c", "import sys; print(sys.executable) if sys.version_info >= (3, 11) else sys.exit(1)")
+        } else {
+          @("-c", "import sys; print(sys.executable) if sys.version_info >= (3, 11) else sys.exit(1)")
+        }
+        $OutPy = & $Found.Source @ArgsPy 2>$null
+        if ($LASTEXITCODE -eq 0 -and $OutPy) {
+          $EngineMode = "full"
+          $PythonExe = ($OutPy | Select-Object -First 1).Trim()
+          break
+        }
       } catch {}
     }
+  }
+
+  $AdaptersCompiled = $false
+  $DoctorScore = $null
+  if ($EngineMode -eq "full" -and $PythonExe) {
+    $env:PYTHONUTF8 = "1"
+    $env:PYTHONDONTWRITEBYTECODE = "1"
+    $CliEntry = Join-Path $TargetDir "bin\talos-brain"
+    try {
+      & $PythonExe -B $CliEntry --repo $TargetDir compile-adapters *> $null
+      if ($LASTEXITCODE -eq 0) { $AdaptersCompiled = $true }
+    } catch {}
+
+    $McpPath = Join-Path $TargetDir ".mcp.json"
+    $ShouldWriteMcp = (-not (Test-Path $McpPath)) -or ((Get-Content -Raw -Encoding UTF8 $McpPath) -match '"talos-brain"')
+    if ($ShouldWriteMcp) {
+      @{
+        mcpServers = @{
+          "talos-brain" = @{
+            command = $PythonExe
+            args = @("-B", $CliEntry, "mcp")
+          }
+        }
+      } | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 $McpPath
+    }
+
+    try {
+      $DocRaw = & $PythonExe -B $CliEntry --repo $TargetDir doctor 2>$null
+      if ($LASTEXITCODE -eq 0 -and $DocRaw) {
+        $DocObj = $DocRaw | ConvertFrom-Json
+        $DoctorScore = $DocObj.diagnostic.score
+      }
+    } catch {}
   }
 
   $TalosDir = Join-Path $TargetDir ".talos"
@@ -165,14 +237,26 @@ try {
   @{
     bundle_version = $ResolvedVersion
     engine_mode = $EngineMode
+    adapters_compiled = $AdaptersCompiled
     installed_at = (Get-Date).ToString("yyyy-MM-ddTHH:mm:ss")
   } | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $TalosDir "manifest.json")
 
   if ($Json) {
-    @{ ok = $true; vault_path = $TargetDir; version = $ResolvedVersion; is_upgrade = $IsUpgrade; engine_mode = $EngineMode } | ConvertTo-Json -Compress
+    @{
+      ok = $true
+      vault_path = $TargetDir
+      version = $ResolvedVersion
+      is_upgrade = $IsUpgrade
+      engine_mode = $EngineMode
+      adapters_compiled = $AdaptersCompiled
+      doctor_score = $DoctorScore
+    } | ConvertTo-Json -Compress
   } else {
-    Write-Log "完成！外脑目录：$TargetDir（版本：$ResolvedVersion，模式：$EngineMode）"
-    Write-Log "下一步：打开 Obsidian → 打开本地仓库 → 选择 $TargetDir 并启用 TalosBrain 插件。"
+    Write-Log "完成！外脑目录：$TargetDir（版本：$ResolvedVersion，模式：$EngineMode，体检分：$DoctorScore）"
+    Write-Log "下一步："
+    Write-Log "  1. 打开 Obsidian → 打开本地仓库 → 选择 $TargetDir 并启用 TalosBrain 插件（可选安装社区插件 Claudian）。"
+    Write-Log "  2. 用 Claude Code / Cursor / Antigravity / Codex 打开 $TargetDir，10 大命令、Hooks 与本地 MCP 已自动就绪。"
+    Write-Log "  3. 如需开启每日 10:00 心跳晨报与凌晨 03:30 夜间做梦：powershell -ExecutionPolicy Bypass -File `"$TargetDir\System\schedules\windows\register-tasks.ps1`""
   }
 } finally {
   if (Test-Path $TmpDir) { Remove-Item -Recurse -Force $TmpDir }

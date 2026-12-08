@@ -5,16 +5,21 @@
 
 ---
 
-## 第 1 步：用 Obsidian 打开你的空白外脑（3 分钟）
+## 第 1 步：一键部署并打开你的外脑（3 分钟）
 
 1. 如果电脑上还没有 Obsidian，先到官网免费下载安装：https://obsidian.md/
-2. 将本仓库中的 `vault-template/` 文件夹复制到你想存放知识的位置（例如 `桌面/MyBrain` 或 `文档/MyBrain`）。
-   - *如果你习惯用终端，也可以直接运行一键初始化脚本（macOS / Windows 通用）：*
+2. **推荐：一行命令安装全量通用版**（含 8 大标准目录、11 套模板、4 大仿生器官、10 大命令、本地 MCP 与预编译 Obsidian 插件）：
+   - macOS / Linux：
      ```bash
-     python3 scripts/init_brain.py --target ~/MyBrain
+     curl -fsSL https://raw.githubusercontent.com/Hanhan758/talosbrain/main/install.sh | bash
      ```
-3. 打开 Obsidian → 点击 **「打开本地仓库（Open folder as vault）」** → 选择刚刚复制好的 `MyBrain` 文件夹。
-4. 看到左侧出现 `00-收件箱`、`01-项目`、`02-领域与知识`、`03-复盘与洞察`、`99-模板` 五个目录，第 1 步就完成了！
+   - Windows (PowerShell)：
+     ```powershell
+     irm https://raw.githubusercontent.com/Hanhan758/talosbrain/main/install.ps1 | iex
+     ```
+   - *如果你想先用零命令轻量基础模板，也可以直接把本仓库的 `vault-template/` 文件夹复制到桌面改名为 `MyBrain`。*
+3. 打开 Obsidian → 点击 **「打开本地仓库（Open folder as vault）」** → 选择刚刚安装好的 `TalosBrain`（或 `MyBrain`）文件夹，并在「设置 → 第三方插件」关闭安全模式启用 **TalosBrain** 插件。
+4. 看到完整目录结构与 Bento 仪表舱，第 1 步就完成了！
 
 ---
 
