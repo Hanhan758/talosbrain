@@ -26,6 +26,21 @@
 
 ---
 
+## 可选：插件界面术语汉化（国内常用术语）
+
+插件界面默认使用「免疫罗盘 / 灵魂核 / 水熊虫休眠」等仿生隐喻词。偏好国内软件圈常用说法（健康扫描 / 核心身份档案 / 冷备归档 / 待办泳道）的用户，可在安装或每次升级插件后运行一次：
+
+```bash
+python3 scripts/reapply_plugin_terms.py
+```
+
+- 自动发现库目录（默认 `~/TalosBrain`，或用 `--vault <路径>` 指定）；
+- 幂等执行：已是汉化版自动跳过；执行前自动备份，`cp main.js.bak-<时间戳>-termswap main.js` 即可一键回滚；
+- **只改显示文案**：CLI 命令参数、数据契约 key、`System/灵魂/`（人格档案目录）等承重墙一律不动，保留「屈原」AI 伴侣人格名；
+- 插件更新会覆盖汉化，重新跑一次即可恢复。
+
+---
+
 ## 全量架构包含什么？
 
 | 层级 | 内置资产与能力 |
@@ -69,7 +84,8 @@ talosbrain/
 ├── scripts/
 │   ├── build_release_bundle.py      # 全量通用 Release Bundle 构建与脱敏门禁打包器
 │   ├── init_brain.py                # 轻量空白库初始化脚本
-│   └── validate_brain.py            # 基础目录健康校验脚本
+│   ├── validate_brain.py            # 基础目录健康校验脚本
+│   └── reapply_plugin_terms.py      # 可选：插件界面术语汉化重跑脚本
 ├── vault-template/                  # 轻量 4+1 空白目录模板（零依赖快速体验）
 ├── workflows/
 │   ├── AGENTS.md                    # 轻量版跨 AI 协作协议
