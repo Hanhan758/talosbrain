@@ -113,7 +113,7 @@ if [[ "$IS_UPGRADE" == "true" ]]; then
   TS="$(date +%Y%m%d-%H%M%S)"
   BACKUP_PATH="${TARGET_DIR}/.talos/backups/${TS}"
   mkdir -p "$BACKUP_PATH"
-  for rel in ".obsidian/plugins/talos-brain" "System/organs" "System/contracts" "System/guides" "bin"; do
+  for rel in ".obsidian/plugins/talos-brain" "System/organs" "System/contracts" "System/guides" "System/computations" "bin"; do
     if [[ -e "${TARGET_DIR}/${rel}" ]]; then
       mkdir -p "${BACKUP_PATH}/$(dirname "$rel")"
       cp -R "${TARGET_DIR}/${rel}" "${BACKUP_PATH}/${rel}"
@@ -125,7 +125,7 @@ else
 fi
 
 # 4a. 同步系统托管区（升级时保护 data.json）
-for rel in "System/organs" "System/contracts" "System/guides" "bin"; do
+for rel in "System/organs" "System/contracts" "System/guides" "System/computations" "bin"; do
   if [[ -e "${SRC_ROOT}/${rel}" ]]; then
     mkdir -p "${TARGET_DIR}/$(dirname "$rel")"
     rm -rf "${TARGET_DIR}/${rel}"
@@ -155,9 +155,10 @@ if [[ "$IS_UPGRADE" != "true" ]]; then
       mkdir -p "${TARGET_DIR}/${d}"
     fi
   done
-  for doc in AGENTS.md PROMPTS.md; do
+  for doc in AGENTS.md PROMPTS.md pyproject.toml .gitignore; do
     [[ -f "${SRC_ROOT}/${doc}" ]] && [[ ! -f "${TARGET_DIR}/${doc}" ]] && cp "${SRC_ROOT}/${doc}" "${TARGET_DIR}/${doc}"
   done
+  [[ -f "${SRC_ROOT}/System/_README.md" ]] && cp "${SRC_ROOT}/System/_README.md" "${TARGET_DIR}/System/_README.md"
 fi
 
 # 5. 检测 Python 3.11+ 决定运行模式并写 .talos/manifest.json

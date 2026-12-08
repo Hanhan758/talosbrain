@@ -86,7 +86,7 @@ try {
     $Ts = Get-Date -Format "yyyyMMdd-HHmmss"
     $BackupPath = Join-Path $TargetDir ".talos\backups\$Ts"
     New-Item -ItemType Directory -Path $BackupPath -Force | Out-Null
-    foreach ($Rel in @(".obsidian\plugins\talos-brain", "System\organs", "System\contracts", "System\guides", "bin")) {
+    foreach ($Rel in @(".obsidian\plugins\talos-brain", "System\organs", "System\contracts", "System\guides", "System\computations", "bin")) {
       $SrcCur = Join-Path $TargetDir $Rel
       if (Test-Path $SrcCur) {
         $DstCur = Join-Path $BackupPath $Rel
@@ -100,7 +100,7 @@ try {
   }
 
   # 同步系统托管区（保护用户 data.json）
-  foreach ($Rel in @("System\organs", "System\contracts", "System\guides", "bin")) {
+  foreach ($Rel in @("System\organs", "System\contracts", "System\guides", "System\computations", "bin")) {
     $SrcItem = Join-Path $SrcRoot $Rel
     if (Test-Path $SrcItem) {
       $DstItem = Join-Path $TargetDir $Rel
@@ -139,11 +139,13 @@ try {
         New-Item -ItemType Directory -Path $DstD -Force | Out-Null
       }
     }
-    foreach ($Doc in @("AGENTS.md", "PROMPTS.md")) {
+    foreach ($Doc in @("AGENTS.md", "PROMPTS.md", "pyproject.toml", ".gitignore")) {
       $SrcDoc = Join-Path $SrcRoot $Doc
       $DstDoc = Join-Path $TargetDir $Doc
       if ((Test-Path $SrcDoc) -and (-not (Test-Path $DstDoc))) { Copy-Item -Force $SrcDoc $DstDoc }
     }
+    $SysReadmeSrc = Join-Path $SrcRoot "System\_README.md"
+    if (Test-Path $SysReadmeSrc) { Copy-Item -Force $SysReadmeSrc (Join-Path $TargetDir "System\_README.md") }
   }
 
   # 检测 Python 3.11+

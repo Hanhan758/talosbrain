@@ -39,6 +39,7 @@ ENGINE_ALLOWED_SUBDIRS = [
     Path("System") / "organs",
     Path("System") / "contracts",
     Path("System") / "guides",
+    Path("System") / "computations",
 ]
 
 FORBIDDEN_DIR_NAMES = {"__pycache__", ".git", ".pytest_cache", ".mypy_cache", "Identity", "灵魂", "launchd"}
@@ -199,6 +200,13 @@ def build_bundle(
             src_sub = engine_src / rel
             if src_sub.exists():
                 _copy_clean_tree(src_sub, bundle_root / rel)
+
+        for extra_file in (Path("System") / "_README.md", Path("pyproject.toml"), Path(".gitignore")):
+            src_ef = engine_src / extra_file
+            if src_ef.is_file():
+                dst_ef = bundle_root / extra_file
+                dst_ef.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src_ef, dst_ef)
 
         # 3. 复制预编译插件产物（绝不复制插件源码）并写入通用脱敏默认 data.json
         plugin_dst = bundle_root / ".obsidian" / "plugins" / "talos-brain"
