@@ -74,9 +74,9 @@ else
   log "正在查询 GitHub Release ($VERSION)..."
   REL_JSON="$(curl -fsSL -H "User-Agent: talosbrain-installer/1.0" "$API_URL")" || fail_json "无法访问 GitHub Releases API（请检查网络或确认是否已发布正式 Release）"
 
-  RESOLVED_VERSION="$(printf '%s' "$REL_JSON" | grep -m1 '"tag_name"' | sed -E 's/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/')"
-  TAR_URL="$(printf '%s' "$REL_JSON" | grep '"browser_download_url"' | grep -E 'talosbrain-bundle-.*\.tar\.gz' | head -n1 | sed -E 's/.*"browser_download_url"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/')"
-  SHA_URL="$(printf '%s' "$REL_JSON" | grep '"browser_download_url"' | grep 'SHA256SUMS.txt' | head -n1 | sed -E 's/.*"browser_download_url"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/')"
+  RESOLVED_VERSION="$(printf '%s' "$REL_JSON" | grep -oE '"tag_name"[[:space:]]*:[[:space:]]*"[^"]+"' | head -n1 | sed -E 's/.*"([^"]+)"$/\1/')"
+  TAR_URL="$(printf '%s' "$REL_JSON" | grep -oE 'https://[^"]+talosbrain-bundle-[^"]+\.tar\.gz' | head -n1)"
+  SHA_URL="$(printf '%s' "$REL_JSON" | grep -oE 'https://[^"]+SHA256SUMS\.txt' | head -n1)"
 
   [[ -n "$TAR_URL" ]] || fail_json "未在 Release ($RESOLVED_VERSION) 中找到 .tar.gz 部署包"
 
