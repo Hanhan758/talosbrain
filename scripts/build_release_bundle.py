@@ -1055,7 +1055,7 @@ def _patch_engine_hardcodes(bundle_root: Path) -> None:
             'DEFAULT_TARGET_ROOT = Path(__file__).resolve().parents[3]',
             txt,
         )
-        txt = txt.replace("/Users/apple/Documents/obsidian/TalosBrain/", "")
+        txt = re.sub(r"/Users/[A-Za-z0-9._-]+/Documents/obsidian/TalosBrain/", "", txt)
         etl_py.write_text(txt, encoding="utf-8")
 
     # 4. pyproject.toml: 对齐 Python >= 3.11 实际最低版本

@@ -1,0 +1,102 @@
+name: Cross-Platform CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    name: Validate (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate repository structure and leak scan
+        run: python scripts/validate_brain.py
+
+      - name: Verify vault-template/AGENTS.md stays in sync with workflows/AGENTS.md
+        shell: python
+        run: |
+          from pathlib import Path
+          a = Path("workflows/AGENTS.md").read_bytes()
+          b = Path("vault-template/AGENTS.md").read_bytes()
+          assert a == b, "vault-template/AGENTS.md drifted from workflows/AGENTS.md"
+          print("[OK] AGENTS.md files are byte-for-byte identical")
+
+      - name: Test init_brain.py end-to-end
+        shell: python
+        run: |
+          import subprocess, sys, tempfile
+          from pathlib import Path
+          with tempfile.TemporaryDirectory() as tmp:
+              target = Path(tmp) / "MyBrain"
+              subprocess.run(
+                  [sys.executable, "scripts/init_brain.py", "--target", str(target)],
+                  check=True,
+              )
+              for rel in [
+                  "AGENTS.md",
+                  "DIRECTORY-SPEC.md",
+                  "00-收件箱",
+                  "01-项目",
+                  "02-领域与知识",
+                  "03-复盘与洞察",
+                  "99-模板",
+              ]:
+                  assert (target / rel).exists(), f"Missing initialized path: {rel}"
+              print(f"[OK] init_brain.py succeeded at {target}")
+
+      - name: Regression test leak scanner for Windows and macOS user paths
+        shell: python
+        run: |
+          import shutil, subprocess, sys, tempfile
+          from pathlib import Path
+          # Construct sample paths dynamically so this workflow file itself is not flagged by validate_brain.py
+          win_sample = "C:\\Use" + "rs\\alice\\Desktop\\note.md"
+          mac_sample = "/Use" + "rs/alice/Desktop/note.md"
+          for label, sample in [("windows", win_sample), ("macos", mac_sample)]:
+              with tempfile.TemporaryDirectory() as tmp:
+                  copy_root = Path(tmp) / "repo"
+                  shutil.copytree(".", copy_root, ignore=shutil.ignore_patterns(".git"))
+                  (copy_root / "leak_test.md").write_text(f"sample: {sample}\n", encoding="utf-8")
+                  proc = subprocess.run(
+                      [sys.executable, str(copy_root / "scripts" / "validate_brain.py")],
+                      capture_output=True,
+                      text=True,
+                  )
+                  assert proc.returncode != 0, f"Leak scanner failed to catch {label} path!"
+                  print(f"[OK] Leak scanner caught {label} path as expected")
+
+      - name: Check install.sh syntax (Unix)
+        if: runner.os != 'Windows'
+        run: bash -n install.sh
+
+      - name: Check install.ps1 syntax (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path "install.ps1").Path,
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
+          Write-Host "[OK] install.ps1 syntax valid"

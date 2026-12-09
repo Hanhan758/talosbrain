@@ -3,6 +3,7 @@
 > **外脑玩家 / Haaper 星链实验室 · TALOS 个人上下文操作系统全量部署版**  
 > 一行命令在 macOS / Linux / Windows 搭出完整的本地个人第二外脑：8 大标准目录 + 4 大仿生引擎器官 + 10 大统一命令 + 多 Agent 适配器 + 本地 MCP + Obsidian 驾驶舱插件，不再在不同 AI 聊天框之间反复复制粘贴上下文。
 
+- **语言 / Language**：简体中文 · **[English](README_EN.md)** · [![Cross-Platform CI](https://github.com/Hanhan758/talosbrain/actions/workflows/ci.yml/badge.svg)](https://github.com/Hanhan758/talosbrain/actions/workflows/ci.yml)
 - **星链实验室门户**：https://hanhan758.github.io/haaper-starlink-portal/
 - **开源与分发协议**：仓库脚本、模板与仿生引擎遵循 MIT License；Release 中附带的预编译 Obsidian 插件（`dist/`）供个人免费使用，源码单独保留。
 - **当前架构版本**：`v1.2.0`（全量通用架构：8 大标准目录 + 11 套知识模板 + 身份/伴侣宪法脚手架 + 4 大仿生器官 + 10 大命令与本地 MCP + 跨 Agent 适配层 + Obsidian 完整预设与预编译插件 + 跨平台定时调度）
@@ -86,3 +87,15 @@ talosbrain/
 - **质量守门员（`starlink:guardian`）**：在 macOS / Windows / Linux 跑通安装与体验并提交截图或卡点报告；
 - **共建传播者（`starlink:evangelist`）**：补充新手 FAQ、写实战复盘或优化 `START-HERE.md`；
 - **核心构建者（`starlink:builder`）**：优化安装脚本、跨平台调度、模板体系或提交改进 PR。
+
+---
+
+## 已验证运行环境（社区真机实测）
+
+以下环境已由社区成员在真实机器上跑通「建库 → 写笔记 → 全库检索 / 体检」闭环（见 [星链实测打卡记录](https://github.com/Hanhan758/talosbrain/issues?q=label%3Astarlink%3Aunlock)）：
+
+| 操作系统 | 已验证 AI 工具与客户端 | 状态 |
+| :--- | :--- | :---: |
+| **Windows 11 / 10**（PowerShell / CMD） | Obsidian + Codex / Antigravity / Cursor / 编码代理 | 已实测通过（5 份打卡） |
+| **macOS** | Obsidian + Claude Code / Codex / 网页 AI（DeepSeek / 豆包） | 已实测通过 |
+| **Linux (Ubuntu)** | `init_brain.py` / `validate_brain.py` / `install.sh` | 跨平台 CI 自动守护 |
