@@ -107,7 +107,9 @@ def check_home(work, installer, helper):
     record = json.loads(config.read_text(encoding="utf-8"))
     entry = record["mcpServers"]["talos-brain"]
     assert Path(entry["command"]).is_file(), entry
-    assert entry["args"] == ["-B", str(fresh / "bin" / "talos-brain"), "mcp"], entry
+    assert len(entry["args"]) == 3 and entry["args"][::2] == ["-B", "mcp"], entry
+    assert Path(entry["args"][1]) == fresh / "bin" / "talos-brain", entry
+    assert Path(entry["args"][1]).is_file(), entry
     content = config.read_bytes()
     run_installer(fresh, "unchanged", is_upgrade=True)
     assert config.read_bytes() == content
@@ -127,7 +129,10 @@ def check_home(work, installer, helper):
     expected = json.loads(encoded(LEGACY_CONFIG))
     expected_server = expected["mcpServers"]["talos-brain"]
     expected_server["command"] = new_config["mcpServers"]["talos-brain"]["command"]
-    expected_server["args"][1] = str(migrated / "bin" / "talos-brain")
+    actual_cli = new_config["mcpServers"]["talos-brain"]["args"][1]
+    assert Path(actual_cli) == migrated / "bin" / "talos-brain", new_config
+    assert Path(actual_cli).is_file(), new_config
+    expected_server["args"][1] = actual_cli
     assert expected == new_config, new_config
     assert Path(expected_server["command"]).is_file()
     if os.name != "nt":
