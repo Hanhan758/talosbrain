@@ -56,25 +56,34 @@ try {
     Write-Log "正在查询 GitHub Release ($Version)..."
     $Rel = Invoke-RestMethod -Uri $ApiUrl -Headers @{ "User-Agent" = "talosbrain-installer/1.2" }
     $ResolvedVersion = $Rel.tag_name
-    $ZipAsset = $Rel.assets | Where-Object { $_.name -match '^talosbrain-bundle-.*\.zip$' } | Select-Object -First 1
-    $ShaAsset = $Rel.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
-    if (-not $ZipAsset) { Fail-Out "未在 Release ($ResolvedVersion) 中找到 .zip 部署包" }
+    if ($ResolvedVersion -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') { Fail-Out "Release tag 缺失或不明确" }
+    $BundleName = "talosbrain-bundle-$ResolvedVersion.zip"
+    $ZipAssets = @($Rel.assets | Where-Object { $_.name -ceq $BundleName })
+    $ShaAssets = @($Rel.assets | Where-Object { $_.name -ceq 'SHA256SUMS.txt' })
+    if ($ZipAssets.Count -ne 1 -or $ShaAssets.Count -ne 1) { Fail-Out "Release 缺少唯一的精确部署包或 SHA256SUMS.txt" }
+    $ZipAsset = $ZipAssets[0]
+    $ShaAsset = $ShaAssets[0]
+    $DownloadBase = "https://github.com/$Repo/releases/download/$ResolvedVersion"
+    if ($ZipAsset.browser_download_url -cne "$DownloadBase/$BundleName" -or
+        $ShaAsset.browser_download_url -cne "$DownloadBase/SHA256SUMS.txt") { Fail-Out "Release 资源地址与版本/文件名不一致" }
 
-    $ArchivePath = Join-Path $TmpDir $ZipAsset.name
-    Write-Log "正在下载 $($ZipAsset.name)..."
+    $ArchivePath = Join-Path $TmpDir $BundleName
+    Write-Log "正在下载 $BundleName..."
     Invoke-WebRequest -Uri $ZipAsset.browser_download_url -OutFile $ArchivePath
+    $ShaPath = Join-Path $TmpDir "SHA256SUMS.txt"
+    Invoke-WebRequest -Uri $ShaAsset.browser_download_url -OutFile $ShaPath
+    $Entries = @(Get-Content $ShaPath | Where-Object {
+      $Fields = $_.Trim() -split '\s+'
+      $Fields.Count -ge 2 -and ($Fields[1] -ceq $BundleName -or $Fields[1] -ceq "*$BundleName")
+    })
+    if ($Entries.Count -ne 1) { Fail-Out "部署包必须有唯一、精确匹配的 SHA256 摘要" }
+    $Fields = $Entries[0].Trim() -split '\s+'
+    if ($Fields.Count -ne 2 -or $Fields[0] -notmatch '^[0-9a-fA-F]{64}$') { Fail-Out "部署包 SHA256 摘要格式不正确" }
+    $Expected = $Fields[0].ToLowerInvariant()
+    $Actual = (Get-FileHash -Algorithm SHA256 $ArchivePath).Hash.ToLowerInvariant()
+    if ($Actual -ne $Expected) { Fail-Out "SHA256 校验失败，文件可能已损坏" }
+    Write-Log "SHA256 校验通过"
 
-    if ($ShaAsset) {
-      $ShaPath = Join-Path $TmpDir "SHA256SUMS.txt"
-      Invoke-WebRequest -Uri $ShaAsset.browser_download_url -OutFile $ShaPath
-      $MatchLine = Get-Content $ShaPath | Where-Object { $_ -match [regex]::Escape($ZipAsset.name) } | Select-Object -First 1
-      if ($MatchLine) {
-        $Expected = ($MatchLine.Trim() -split '\s+')[0].ToLower()
-        $Actual = (Get-FileHash -Algorithm SHA256 $ArchivePath).Hash.ToLower()
-        if ($Actual -ne $Expected) { Fail-Out "SHA256 校验失败，文件可能已损坏" }
-        Write-Log "SHA256 校验通过"
-      }
-    }
   }
 
   $ExtractDir = Join-Path $TmpDir "extracted"
