@@ -100,3 +100,11 @@ jobs:
             exit 1
           }
           Write-Host "[OK] install.ps1 syntax valid"
+
+      - name: Test MCP config preservation with Bash installer
+        if: runner.os != 'Windows'
+        run: python tests/test_install_mcp_config.py --installer bash
+
+      - name: Test MCP config preservation with PowerShell installer
+        if: runner.os == 'Windows'
+        run: python tests/test_install_mcp_config.py --installer powershell
