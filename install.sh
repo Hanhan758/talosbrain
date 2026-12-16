@@ -244,6 +244,13 @@ def fingerprint(info):
     return (info.st_dev, info.st_ino, info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
 
+def restore_missing_windows_config(path, backup):
+    # ReplaceFileW can move the original to its backup before reporting failure.
+    # Path.rename on Windows will not clobber a config that appeared meanwhile.
+    if backup is not None and snapshot(path) is None and snapshot(backup) is not None:
+        backup.rename(path)
+
+
 def replace_windows(path, temporary, backup):
     # Keep the original Windows ACL and fail if it cannot be preserved.
     import ctypes
@@ -252,7 +259,10 @@ def replace_windows(path, temporary, backup):
     replace.argtypes = [ctypes.c_wchar_p] * 3 + [ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p]
     replace.restype = ctypes.c_int
     if not replace(str(path), str(temporary), str(backup) if backup else None, 0, None, None):
-        raise ctypes.WinError(ctypes.get_last_error())
+        error_code = ctypes.get_last_error()
+        if error_code == 1177:  # ERROR_UNABLE_TO_MOVE_REPLACEMENT_2
+            restore_missing_windows_config(path, backup)
+        raise ctypes.WinError(error_code)
 
 
 def merge_config(root, backup_dir):

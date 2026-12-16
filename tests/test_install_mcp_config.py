@@ -152,6 +152,20 @@ def check_home(work, installer, helper):
     assert late_config.read_bytes() == legacy
     print(f"[{installer}] PASS: no upgrade backup context means existing config is untouched")
 
+    # Check the documented post-failure state without forcing a Win32 filesystem failure.
+    namespace = {}
+    exec(helper.split("\n\ntry:\n    target = ", 1)[0], namespace)
+    restore = namespace["restore_missing_windows_config"]
+    backup = work / "moved config backup.json"
+    missing = work / "missing config.json"
+    backup.write_bytes(legacy)
+    restore(missing, backup)
+    assert missing.read_bytes() == legacy and not backup.exists()
+    backup.write_bytes(b"original")
+    restore(missing, backup)
+    assert missing.read_bytes() == legacy and backup.read_bytes() == b"original"
+    print(f"[{installer}] PASS: simulated Windows partial-swap failure recovers only when destination is missing")
+
     untouched = [
         ("other service only", encoded({"mcpServers": {"another": {"command": "test"}}}),
          "preserved_unmanaged"),
