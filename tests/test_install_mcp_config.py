@@ -48,6 +48,17 @@ def windows_dacl(powershell, path, protect=False):
     return result.stdout.strip()
 
 
+def assert_installed_cli_path(actual, target):
+    expected = target / "bin" / "talos-brain"
+    actual_path = Path(actual)
+    context = f"actual={str(actual_path)!r}; expected={str(expected)!r}"
+    assert expected.is_file(), f"Fixture CLI missing: {context}"
+    assert actual_path.is_file(), f"Generated CLI missing: {context}"
+    # The installer and Python fixture can spell the same Windows path
+    # differently (for example, a short directory alias). Require identity.
+    assert actual_path.samefile(expected), f"CLI points to a different file: {context}"
+
+
 def check_home(work, installer, helper):
     ps = os.environ.get("TALOS_TEST_POWERSHELL") or shutil.which("pwsh")
     bash = shutil.which("bash")
@@ -108,8 +119,7 @@ def check_home(work, installer, helper):
     entry = record["mcpServers"]["talos-brain"]
     assert Path(entry["command"]).is_file(), entry
     assert len(entry["args"]) == 3 and entry["args"][::2] == ["-B", "mcp"], entry
-    assert Path(entry["args"][1]) == fresh / "bin" / "talos-brain", entry
-    assert Path(entry["args"][1]).is_file(), entry
+    assert_installed_cli_path(entry["args"][1], fresh)
     content = config.read_bytes()
     run_installer(fresh, "unchanged", is_upgrade=True)
     assert config.read_bytes() == content
@@ -130,8 +140,7 @@ def check_home(work, installer, helper):
     expected_server = expected["mcpServers"]["talos-brain"]
     expected_server["command"] = new_config["mcpServers"]["talos-brain"]["command"]
     actual_cli = new_config["mcpServers"]["talos-brain"]["args"][1]
-    assert Path(actual_cli) == migrated / "bin" / "talos-brain", new_config
-    assert Path(actual_cli).is_file(), new_config
+    assert_installed_cli_path(actual_cli, migrated)
     expected_server["args"][1] = actual_cli
     assert expected == new_config, new_config
     assert Path(expected_server["command"]).is_file()
