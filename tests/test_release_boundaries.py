@@ -82,7 +82,8 @@ if($env:FIXTURE_LOCAL -eq '1'){ & $args[0] -Target $args[1] -BundleFile $args[2]
 exit $LASTEXITCODE
 ''')
                 cmd = [PWSH, "-NoProfile", "-File", str(wrapper), str(ROOT / "install.ps1"), str(target), str(archive)]
-            proc = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=30)
+            # PowerShell emits UTF-8 diagnostics even under a legacy Windows locale.
+            proc = subprocess.run(cmd, env=env, capture_output=True, encoding="utf-8", timeout=30)
             valid = case.startswith("valid")
             self.assertEqual(proc.returncode == 0, valid, proc.stdout + proc.stderr)
             if valid:
