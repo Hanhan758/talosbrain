@@ -83,6 +83,7 @@ try {
   $SrcRoot = if ($FirstDir) { $FirstDir.FullName } else { $ExtractDir }
 
   $PreservedSoulLocks = ""
+  $BackupPath = ""
   if ($IsUpgrade) {
     $Ts = Get-Date -Format "yyyyMMdd-HHmmss"
     $BackupPath = Join-Path $TargetDir ".talos\backups\$Ts"
@@ -154,7 +155,7 @@ try {
         New-Item -ItemType Directory -Path $DstD -Force | Out-Null
       }
     }
-    foreach ($Doc in @("README.md", "AGENTS.md", "PROMPTS.md", "pyproject.toml", ".gitignore", ".mcp.json")) {
+    foreach ($Doc in @("README.md", "AGENTS.md", "PROMPTS.md", "pyproject.toml", ".gitignore")) {
       $SrcDoc = Join-Path $SrcRoot $Doc
       $DstDoc = Join-Path $TargetDir $Doc
       if ((Test-Path $SrcDoc) -and (-not (Test-Path $DstDoc))) { Copy-Item -Force $SrcDoc $DstDoc }
@@ -170,7 +171,7 @@ try {
         Copy-Item -Recurse -Force $SrcD $DstD
       }
     }
-    foreach ($Doc in @("README.md", "pyproject.toml", ".gitignore", ".mcp.json")) {
+    foreach ($Doc in @("README.md", "pyproject.toml", ".gitignore")) {
       $SrcDoc = Join-Path $SrcRoot $Doc
       $DstDoc = Join-Path $TargetDir $Doc
       if ((Test-Path $SrcDoc) -and (-not (Test-Path $DstDoc))) { Copy-Item -Force $SrcDoc $DstDoc }
@@ -201,6 +202,7 @@ try {
 
   $AdaptersCompiled = $false
   $DoctorScore = $null
+  $McpConfigStatus = "not_configured"
   if ($EngineMode -eq "full" -and $PythonExe) {
     $env:PYTHONUTF8 = "1"
     $env:PYTHONDONTWRITEBYTECODE = "1"
@@ -210,17 +212,160 @@ try {
       if ($LASTEXITCODE -eq 0) { $AdaptersCompiled = $true }
     } catch {}
 
-    $McpPath = Join-Path $TargetDir ".mcp.json"
-    $ShouldWriteMcp = (-not (Test-Path $McpPath)) -or ((Get-Content -Raw -Encoding UTF8 $McpPath) -match '"talos-brain"')
-    if ($ShouldWriteMcp) {
-      @{
-        mcpServers = @{
-          "talos-brain" = @{
-            command = $PythonExe
-            args = @("-B", $CliEntry, "mcp")
-          }
-        }
-      } | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 $McpPath
+    # 与 install.sh 嵌入同一 PS/Bash 通用逻辑，避免额外下载或依赖。
+    $McpPatch = @'
+import json
+import os
+import stat
+import sys
+import tempfile
+from pathlib import Path
+
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def reject_constant(_value):
+    raise ValueError("nonstandard JSON constant")
+
+
+def snapshot(path):
+    try:
+        return path.lstat()
+    except FileNotFoundError:
+        return None
+
+
+def fingerprint(info):
+    if info is None:
+        return None
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def restore_missing_windows_config(path, backup):
+    # ReplaceFileW can move the original to its backup before reporting failure.
+    # Path.rename on Windows will not clobber a config that appeared meanwhile.
+    if backup is not None and snapshot(path) is None and snapshot(backup) is not None:
+        backup.rename(path)
+
+
+def replace_windows(path, temporary, backup):
+    # Keep the original Windows ACL and fail if it cannot be preserved.
+    import ctypes
+
+    replace = ctypes.WinDLL("kernel32", use_last_error=True).ReplaceFileW
+    replace.argtypes = [ctypes.c_wchar_p] * 3 + [ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p]
+    replace.restype = ctypes.c_int
+    if not replace(str(path), str(temporary), str(backup) if backup else None, 0, None, None):
+        error_code = ctypes.get_last_error()
+        if error_code == 1177:  # ERROR_UNABLE_TO_MOVE_REPLACEMENT_2
+            restore_missing_windows_config(path, backup)
+        raise ctypes.WinError(error_code)
+
+
+def merge_config(root, backup_dir):
+    path = root / ".mcp.json"
+    before = snapshot(path)
+    raw = None
+    if before is None:
+        data = {"mcpServers": {"talos-brain": {}}}
+    else:
+        if backup_dir is None:
+            # A config appeared after a fresh install checked the target.
+            return "preserved_changed"
+        if (not stat.S_ISREG(before.st_mode)
+                or getattr(before, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
+            return "preserved_unsafe"
+        raw = path.read_bytes()
+        try:
+            data = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_object,
+                              parse_constant=reject_constant)
+        except (ValueError, RecursionError):
+            return "preserved_invalid"
+        if not isinstance(data, dict):
+            return "preserved_invalid"
+        if "mcpServers" not in data:
+            return "preserved_unmanaged"
+        if not isinstance(data["mcpServers"], dict):
+            return "preserved_invalid"
+        if "talos-brain" not in data["mcpServers"]:
+            return "preserved_unmanaged"
+
+    entry = data["mcpServers"]["talos-brain"]
+    if not isinstance(entry, dict):
+        return "preserved_invalid"
+    if before is not None:
+        args = entry.get("args")
+        # Identify the generated stdio launcher; don't repurpose a same-name server.
+        if ("url" in entry or entry.get("type", "stdio") != "stdio"
+                or not isinstance(entry.get("command"), str)
+                or not isinstance(args, list) or len(args) != 3
+                or args[0] != "-B" or args[2] != "mcp"
+                or not isinstance(args[1], str)
+                or not ("/" + args[1].replace(chr(92), "/")).endswith("/bin/talos-brain")):
+            return "preserved_unmanaged"
+    # These two keys describe the installer's executable and local workspace.
+    owned = {"command": sys.executable, "args": ["-B", str(root / "bin" / "talos-brain"), "mcp"]}
+    if all(entry.get(key) == value for key, value in owned.items()):
+        return "unchanged"
+    entry.update(owned)
+    content = (json.dumps(data, ensure_ascii=True, allow_nan=False, indent=2) + "\n").encode("utf-8")
+
+    backup = backup_dir / ".mcp.json" if backup_dir and raw is not None else None
+    fd, name = tempfile.mkstemp(dir=path.parent, prefix=".mcp.", suffix=".tmp")
+    temporary = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as output:
+            output.write(content)
+            output.flush()
+            os.fsync(output.fileno())
+        if fingerprint(snapshot(path)) != fingerprint(before):
+            return "preserved_changed"
+        if before is None:
+            # Do not overwrite a config another process created since the read.
+            if os.name == "nt":
+                temporary.rename(path)
+            else:
+                os.link(temporary, path)
+        elif os.name == "nt":
+            if backup and snapshot(backup) is not None:
+                raise FileExistsError("backup already exists")
+            replace_windows(path, temporary, backup)
+        else:
+            if backup:
+                fd = os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                with os.fdopen(fd, "wb") as output:
+                    output.write(raw)
+                    output.flush()
+                    os.fsync(output.fileno())
+            os.chmod(temporary, stat.S_IMODE(before.st_mode))
+            os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return "created" if before is None else "updated"
+
+
+try:
+    target = Path(sys.argv[1]).absolute()
+    backup_dir = Path(sys.argv[2]).absolute() if len(sys.argv) > 2 and sys.argv[2] else None
+    print(merge_config(target, backup_dir))
+except (OSError, ValueError, RecursionError):
+    print("error")
+'@
+    try {
+      $McpConfigStatus = $McpPatch | & $PythonExe -I -B - $TargetDir $BackupPath
+      if ($LASTEXITCODE -ne 0 -or -not $McpConfigStatus) { $McpConfigStatus = "error" }
+    } catch {
+      $McpConfigStatus = "error"
+    }
+    if ($McpConfigStatus -like "preserved_*" -or $McpConfigStatus -eq "error") {
+      [Console]::Error.WriteLine("[talosbrain] 注意：未能配置本地 MCP（$McpConfigStatus）；请检查 .mcp.json。")
     }
 
     try {
@@ -250,12 +395,13 @@ try {
       engine_mode = $EngineMode
       adapters_compiled = $AdaptersCompiled
       doctor_score = $DoctorScore
+      mcp_config_status = $McpConfigStatus
     } | ConvertTo-Json -Compress
   } else {
     Write-Log "完成！外脑目录：$TargetDir（版本：$ResolvedVersion，模式：$EngineMode，体检分：$DoctorScore）"
     Write-Log "下一步："
     Write-Log "  1. 打开 Obsidian → 打开本地仓库 → 选择 $TargetDir 并启用 TalosBrain 插件（可选安装社区插件 Claudian）。"
-    Write-Log "  2. 用 Claude Code / Cursor / Antigravity / Codex 打开 $TargetDir，10 大命令、Hooks 与本地 MCP 已自动就绪。"
+    Write-Log "  2. 用 Claude Code / Cursor / Antigravity / Codex 打开 $TargetDir，本地 MCP 配置状态：$McpConfigStatus。"
     Write-Log "  3. 如需开启每日 10:00 心跳晨报与凌晨 03:30 夜间做梦：powershell -ExecutionPolicy Bypass -File `"$TargetDir\System\schedules\windows\register-tasks.ps1`""
   }
 } finally {
