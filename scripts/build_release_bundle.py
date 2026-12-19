@@ -26,6 +26,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -954,20 +955,72 @@ python -B "%SCRIPT_DIR%talos-brain" %*
 # ---------------------------------------------------------------------------
 
 
-def _copy_clean_tree(src: Path, dst: Path) -> None:
-    if not src.exists():
-        return
-    dst.mkdir(parents=True, exist_ok=True)
-    for item in src.iterdir():
-        if item.name in FORBIDDEN_DIR_NAMES or item.name in FORBIDDEN_FILE_NAMES:
-            continue
-        if item.suffix in (".pyc", ".pyo"):
-            continue
-        target = dst / item.name
-        if item.is_dir():
-            _copy_clean_tree(item, target)
-        elif item.is_file():
-            shutil.copy2(item, target)
+def _approved_source_bytes(manifest: Path, engine_src: Path, plugin_dist: Path) -> dict[str, dict[str, bytes]]:
+    """Read only individually approved inputs; never discover files from a live vault."""
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("source manifest contains a duplicate key")
+            result[key] = value
+        return result
+
+    data = json.loads(manifest.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+    if not isinstance(data, dict) or set(data) != {"schema_version", "engine", "plugin"} or data["schema_version"] != 1:
+        raise ValueError("source manifest requires schema_version=1, engine and plugin maps")
+    result: dict[str, dict[str, bytes]] = {"engine": {}, "plugin": {}}
+    for kind, root in (("engine", engine_src), ("plugin", plugin_dist)):
+        entries = data[kind]
+        if not isinstance(entries, dict) or not entries:
+            raise ValueError(f"source manifest has no {kind} files")
+        if root.is_symlink() or not root.is_dir():
+            raise ValueError(f"source root must be a real directory: {kind}")
+        for rel, digest in entries.items():
+            parts = rel.split("/")
+            if (not rel or "\\" in rel or any(p in ("", ".", "..") for p in parts)
+                    or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", digest)):
+                raise ValueError("source manifest requires canonical relative paths and SHA256")
+            path = Path(rel)
+            if path.is_absolute() or any(p in FORBIDDEN_DIR_NAMES | FORBIDDEN_FILE_NAMES for p in parts):
+                raise ValueError(f"forbidden source path: {rel}")
+            if kind == "plugin":
+                allowed = rel in PLUGIN_DIST_FILES
+            else:
+                allowed = (
+                    rel in {"bin/talos-brain", "System/_README.md", "pyproject.toml", ".gitignore"}
+                    or (len(parts) == 2 and parts[0] == "07-模板" and path.suffix == ".md")
+                    or (len(parts) > 2 and parts[:2] in [["System", "organs"], ["System", "contracts"], ["System", "computations"]])
+                    or (len(parts) == 3 and parts[:2] == ["System", "guides"] and parts[2] in ALLOWED_GUIDE_FILES)
+                    or (len(parts) == 2 and parts[0] == ".obsidian" and parts[1] in OBSIDIAN_PRESET_FILES)
+                ) and rel != "System/contracts/soul-locks.json" and path.suffix not in (".pyc", ".pyo")
+            if not allowed:
+                raise ValueError(f"source path is outside release boundary: {rel}")
+            source = root
+            for index, part in enumerate(parts):
+                source = source / part
+                info = source.lstat()
+                if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                    raise ValueError(f"links cannot be release inputs: {rel}")
+                if index < len(parts) - 1 and not stat.S_ISDIR(info.st_mode):
+                    raise ValueError(f"source parent is not a directory: {rel}")
+            if not stat.S_ISREG(info.st_mode):
+                raise ValueError(f"source must be a regular file: {rel}")
+            content = source.read_bytes()
+            if hashlib.sha256(content).hexdigest() != digest.lower():
+                raise ValueError(f"approved source hash changed: {rel}")
+            result[kind][rel] = content
+    if set(result["plugin"]) != set(PLUGIN_DIST_FILES):
+        raise ValueError("source manifest must approve the three plugin artifacts")
+    if "bin/talos-brain" not in result["engine"] or sum(p.startswith("07-模板/") for p in result["engine"]) != 11:
+        raise ValueError("source manifest must approve the CLI and all eleven standard templates")
+    return result
+
+
+def _write_approved_files(files: dict[str, bytes], destination: Path) -> None:
+    for rel, content in files.items():
+        target = destination / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content)
 
 
 def _sha256_file(path: Path) -> str:
@@ -1315,6 +1368,8 @@ def _audit_bundle_sanitization(bundle_root: Path) -> List[str]:
         rel = p.relative_to(bundle_root)
         rel_str = rel.as_posix()
 
+        if p.is_symlink():
+            violations.append(f"禁止打包链接: {rel_str}")
         if p.name in FORBIDDEN_FILE_NAMES:
             violations.append(f"禁止打包系统/环境文件: {rel_str}")
         if ".git" in rel.parts or "__pycache__" in rel.parts or "launchd" in rel.parts:
@@ -1362,13 +1417,13 @@ def build_bundle(
     engine_src: Path,
     plugin_dist: Path,
     output_dir: Path,
+    source_manifest: Path,
 ) -> dict:
     ver = version if version.startswith("v") else f"v{version}"
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", ver):
+        raise ValueError("release version must be a safe tag")
+    approved = _approved_source_bytes(source_manifest, engine_src, plugin_dist)
     output_dir.mkdir(parents=True, exist_ok=True)
-
-    for fname in PLUGIN_DIST_FILES:
-        if not (plugin_dist / fname).is_file():
-            raise FileNotFoundError(f"缺少插件编译产物：{plugin_dist / fname}")
 
     with tempfile.TemporaryDirectory(prefix="talosbrain-build-") as td:
         stage_parent = Path(td)
@@ -1384,12 +1439,8 @@ def build_bundle(
         (bundle_root / "PROMPTS.md").write_text(_prompts_md(), encoding="utf-8")
         (bundle_root / "README.md").write_text(VAULT_README_MD, encoding="utf-8")
 
-        # 2. 复制全量 11 份 07-模板/
-        src_templates = engine_src / "07-模板"
-        if src_templates.is_dir():
-            _copy_clean_tree(src_templates, bundle_root / "07-模板")
-        else:
-            raise FileNotFoundError(f"缺少标准模板目录：{src_templates}")
+        # 2. Copy the frozen, hash-checked allowlist, not the surrounding live vault.
+        _write_approved_files(approved["engine"], bundle_root)
 
         # 3. 写入完整结构化空白身份与灵魂宪法脚手架
         id_dir = bundle_root / "System" / "Identity"
@@ -1402,35 +1453,9 @@ def build_bundle(
         for fname, content in _soul_templates().items():
             (soul_dir / fname).write_text(content, encoding="utf-8")
 
-        # 4. 复制通用仿生引擎、契约、计算指标与面向用户的指南
-        bin_entry = engine_src / "bin" / "talos-brain"
-        if not bin_entry.is_file():
-            raise FileNotFoundError(f"缺少引擎入口：{bin_entry}")
-        (bundle_root / "bin").mkdir(parents=True, exist_ok=True)
-        shutil.copy2(bin_entry, bundle_root / "bin" / "talos-brain")
+        # 4. The approved CLI already exists; add the generated Windows wrapper.
         os.chmod(bundle_root / "bin" / "talos-brain", 0o755)
         (bundle_root / "bin" / "talos-brain.cmd").write_text(WINDOWS_CMD_WRAPPER, encoding="utf-8")
-
-        for rel in ENGINE_ALLOWED_SUBDIRS:
-            src_sub = engine_src / rel
-            if src_sub.exists():
-                _copy_clean_tree(src_sub, bundle_root / rel)
-
-        # 仅打包面向用户的 8 份 System/guides 指南
-        guides_src = engine_src / "System" / "guides"
-        guides_dst = bundle_root / "System" / "guides"
-        guides_dst.mkdir(parents=True, exist_ok=True)
-        for fname in sorted(ALLOWED_GUIDE_FILES):
-            src_g = guides_src / fname
-            if src_g.is_file():
-                shutil.copy2(src_g, guides_dst / fname)
-
-        for extra_file in (Path("System") / "_README.md", Path("pyproject.toml"), Path(".gitignore")):
-            src_ef = engine_src / extra_file
-            if src_ef.is_file():
-                dst_ef = bundle_root / extra_file
-                dst_ef.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(src_ef, dst_ef)
 
         # 5. 写入跨平台定时调度模板 System/schedules/
         sched_root = bundle_root / "System" / "schedules"
@@ -1444,18 +1469,13 @@ def build_bundle(
         # 6. 复制 Obsidian 预设配置与预编译插件产物（绝不复制插件源码或第三方插件二进制）
         obs_dst = bundle_root / ".obsidian"
         obs_dst.mkdir(parents=True, exist_ok=True)
-        for cfg in OBSIDIAN_PRESET_FILES:
-            src_cfg = engine_src / ".obsidian" / cfg
-            if src_cfg.is_file():
-                shutil.copy2(src_cfg, obs_dst / cfg)
         (obs_dst / "community-plugins.json").write_text(
             json.dumps(["talos-brain"], indent=2) + "\n", encoding="utf-8"
         )
 
         plugin_dst = obs_dst / "plugins" / "talos-brain"
         plugin_dst.mkdir(parents=True, exist_ok=True)
-        for fname in PLUGIN_DIST_FILES:
-            shutil.copy2(plugin_dist / fname, plugin_dst / fname)
+        _write_approved_files(approved["plugin"], plugin_dst)
         (plugin_dst / "data.json").write_text(
             json.dumps(DEFAULT_PLUGIN_DATA, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
@@ -1555,6 +1575,7 @@ def build_bundle(
 def main() -> int:
     repo_root = Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(description="构建 TalosBrain 全量通用 Release Bundle")
+    parser.add_argument("--source-manifest", required=True, help="人工审核的发布输入清单（精确路径与 SHA256），不得由本机库自动发现")
     parser.add_argument("--version", default="v1.2.0", help="发布版本号（如 v1.2.0）")
     parser.add_argument(
         "--engine-src",
@@ -1576,9 +1597,10 @@ def main() -> int:
     res = build_bundle(
         version=args.version,
         repo_root=repo_root,
-        engine_src=Path(args.engine_src).expanduser().resolve(),
-        plugin_dist=Path(args.plugin_dist).expanduser().resolve(),
+        engine_src=Path(args.engine_src).expanduser().absolute(),
+        plugin_dist=Path(args.plugin_dist).expanduser().absolute(),
         output_dir=Path(args.output_dir).expanduser().resolve(),
+        source_manifest=Path(args.source_manifest).expanduser().absolute(),
     )
     print(json.dumps(res, ensure_ascii=False, indent=2))
     return 0
