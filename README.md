@@ -101,3 +101,7 @@ talosbrain/
 - **质量守门员（`starlink:guardian`）**：在 macOS、Windows 或 Linux 上完成安装与运行测试，提交截图或问题报告。
 - **共建传播者（`starlink:evangelist`）**：补充常见问题、撰写使用复盘或改进 `START-HERE.md`。
 - **核心构建者（`starlink:builder`）**：改进安装脚本、跨平台调度、模板体系或提交功能与修复 PR。
+
+## 架构参考：主权双脑（Sovereign Dual-Brain）
+
+原独立仓库 `talos-sovereign-dual-brain` 已完整并入本仓库 [`docs/sovereign-dual-brain/`](docs/sovereign-dual-brain/README.md)，包含本地前置端云异构双脑架构 RFC（[`RFC-001`](docs/sovereign-dual-brain/docs/RFC-001-sovereign-dual-brain.md)）、MCP + A2A v1.0 路由配置示例、评测基准脚本与论文源码。

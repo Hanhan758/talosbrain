@@ -50,3 +50,7 @@ Verified by real users via [Starlink Check-ins](https://github.com/Hanhan758/tal
 ## License
 
 Repository scripts, templates, and bionic engine are released under the **MIT License**. The pre-built Obsidian plugin distributed in Releases (`dist/`) is free for personal use (source retained separately).
+
+## Reference Architecture: Sovereign Dual-Brain
+
+The standalone `talos-sovereign-dual-brain` specification, benchmarks, and paper sources are now unified under [`docs/sovereign-dual-brain/`](docs/sovereign-dual-brain/README.md).
