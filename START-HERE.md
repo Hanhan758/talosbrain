@@ -17,6 +17,15 @@
      ```powershell
      irm https://raw.githubusercontent.com/Hanhan758/talosbrain/main/install.ps1 | iex
      ```
+   - Windows 指定其他盘符或目录（例如 `D:\TalosBrain`），或 PowerShell 5.1 管道报错时改用本地脚本方式：
+     ```powershell
+     # 指定目录（不要直接把 -Target 拼在 | iex 后面）
+     & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Hanhan758/talosbrain/main/install.ps1))) -Target "D:\TalosBrain"
+
+     # PowerShell 5.1 稳定备选：先下载到本地再运行
+     Invoke-WebRequest -Uri https://raw.githubusercontent.com/Hanhan758/talosbrain/main/install.ps1 -OutFile .\install.ps1
+     powershell -ExecutionPolicy Bypass -File .\install.ps1 -Target "D:\TalosBrain"
+     ```
    - *如果你想先用零命令轻量基础模板，也可以直接把本仓库的 `vault-template/` 文件夹复制到桌面改名为 `MyBrain`。*
 3. 打开 Obsidian → 点击 **「打开本地仓库（Open folder as vault）」** → 选择刚刚安装好的 `TalosBrain`（或 `MyBrain`）文件夹，并在「设置 → 第三方插件」关闭安全模式启用 **TalosBrain** 插件。
 4. 看到完整目录结构与 Bento 仪表舱，第 1 步就完成了！
@@ -28,22 +37,25 @@
 任选你手头最顺手的一种 AI 工具：
 
 ### 方式 A：使用 Claude Code / Codex / Cursor / Antigravity
-1. 确保 `workflows/AGENTS.md` 已经放在你的 `MyBrain` 根目录（用 `init_brain.py` 创建的库会自动带好；手动复制的用户请把 `workflows/AGENTS.md` 复制到 `MyBrain/AGENTS.md`）。
-2. 在你的 AI 工具中打开 `MyBrain` 目录，直接发给它这句话：
-   > 请阅读根目录的 `AGENTS.md` 和 `DIRECTORY-SPEC.md`，帮我在 `00-收件箱/` 里新建一条今天的测试笔记，主题是「我为什么想搭自己的第二外脑」，然后再帮我检索整个知识库里提到「星链」或「收件箱」的内容。
+1. 确保根目录已有 `AGENTS.md`（**一行命令全量安装版**和 `init_brain.py` 建库都会自动带好；仅手动复制旧版模板的用户才需要把本仓库 `workflows/AGENTS.md` 复制到库根目录）。
+2. 在你的 AI 工具中打开你的 `TalosBrain`（或 `MyBrain`）目录，直接发给它这句话：
+   > 请阅读根目录的 `AGENTS.md`，帮我在 `00-收件箱/` 里新建一条今天的测试笔记，主题是「我为什么想搭自己的第二外脑」，然后再帮我检索整个知识库里提到「星链」或「收件箱」的内容。
+   *(验收标准：看到 AI 成功在 `00-收件箱/` 写入笔记，并能通过检索准确读回刚写的内容，就说明「建库 → 写笔记 → 检索」最小闭环已跑通。)*
 
 ### 方式 B：使用豆包 / DeepSeek / ChatGPT 等网页 AI（纯小白推荐）
-1. 打开本仓库中的 [workflows/PROMPTS.md](workflows/PROMPTS.md)，复制 **「提示词 1：碎片想法整理成标准笔记」**。
+1. 打开提示词模板，复制 **「提示词 1：碎片想法整理成标准笔记」**：
+   - **一行命令安装用户**：直接打开你本地 `TalosBrain` 根目录下的 `PROMPTS.md`（例如 `D:\TalosBrain\PROMPTS.md`）；
+   - **手动克隆本仓库用户**：打开仓库内的 [workflows/PROMPTS.md](workflows/PROMPTS.md)。
 2. 粘贴到你的 AI 对话框里，随便输入 3 句你最近在思考的事。
 3. 把 AI 生成的 Markdown 内容复制出来，在 Obsidian 的 `00-收件箱/` 新建一篇笔记粘进去。
 4. 按快捷键 `Cmd + Shift + F`（macOS）或 `Ctrl + Shift + F`（Windows）搜索笔记里的一个关键词，能秒搜出来，闭环就通了！
 
 ---
 
-## 第 3 步：记下 1 个真实体验或卡点（2 分钟）
+## 第 3 步：准备 1 条真实体验或卡点（2 分钟）
 
-不需要写长篇大论，只需要记录两样东西：
-- 你的目录截图（注意**不要暴露任何个人隐私、密码或客户信息**）；
+这一步不需要在本地新建文件，直接准备两样内容，下一步填进 GitHub 实测打卡表即可：
+- 你的目录截图（用于确认在不同系统和盘符下标准目录是否完整落地；注意**不要暴露任何个人隐私、密码或客户信息**）；
 - 一句真实感受：哪一步最顺滑？或者哪一步让你卡住了、看不懂？
 
 > 真实卡点比夸奖更有价值——每一个卡点都会帮后面的新人少踩一次坑。

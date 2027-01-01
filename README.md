@@ -28,7 +28,21 @@ curl -fsSL https://raw.githubusercontent.com/Hanhan758/talosbrain/main/install.s
 irm https://raw.githubusercontent.com/Hanhan758/talosbrain/main/install.ps1 | iex
 ```
 
-默认安装路径为 `~/TalosBrain`（Windows 为 `%USERPROFILE%\TalosBrain`）。如需指定目录，可传入 `--target <目录>`（macOS / Linux）或 `-Target <目录>`（Windows）。
+默认安装路径为 `~/TalosBrain`（Windows 为 `%USERPROFILE%\TalosBrain`）。如需指定自定义目录（例如安装到 D 盘），请按如下方式传参（不要直接在 `| iex` 后追加 `-Target`）：
+
+```bash
+# macOS / Linux 指定目录
+curl -fsSL https://raw.githubusercontent.com/Hanhan758/talosbrain/main/install.sh | bash -s -- --target ~/MyBrain
+```
+
+```powershell
+# Windows (PowerShell 7 / 5.1) 指定目录（若旧版 PowerShell 5.1 直接管道执行报编码或策略错，可先下载到本地再运行）
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Hanhan758/talosbrain/main/install.ps1))) -Target "D:\TalosBrain"
+
+# Windows PowerShell 5.1 稳定备选（下载为本地文件，保留 UTF-8 BOM 避免中文乱码）
+Invoke-WebRequest -Uri https://raw.githubusercontent.com/Hanhan758/talosbrain/main/install.ps1 -OutFile .\install.ps1
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Target "D:\TalosBrain"
+```
 
 ### 运行模式说明
 

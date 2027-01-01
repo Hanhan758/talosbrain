@@ -20,7 +20,7 @@ Re-running the same command safely backs up and upgrades existing installations 
   irm https://raw.githubusercontent.com/Hanhan758/talosbrain/main/install.ps1 | iex
   ```
 
-> Installs to `~/TalosBrain` (Windows: `%USERPROFILE%\TalosBrain`) by default. Pass `--target <dir>` / `-Target <dir>` to customize. Zero third-party `pip` dependencies (Python 3.11+ standard library only; gracefully falls back to `lite` browsing mode if Python is absent).
+> Installs to `~/TalosBrain` (Windows: `%USERPROFILE%\TalosBrain`) by default. To customize the directory, use `curl -fsSL https://raw.githubusercontent.com/Hanhan758/talosbrain/main/install.sh | bash -s -- --target ~/MyBrain` on macOS/Linux, or `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Hanhan758/talosbrain/main/install.ps1))) -Target "D:\TalosBrain"` on Windows PowerShell (do not append `-Target` directly after `| iex`). Zero third-party `pip` dependencies (Python 3.11+ standard library only; gracefully falls back to `lite` browsing mode if Python is absent).
 
 ---
 
