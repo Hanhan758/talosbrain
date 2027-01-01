@@ -76,30 +76,41 @@ else
   log "正在查询 GitHub Release ($VERSION)..."
   REL_JSON="$(curl -fsSL -H "User-Agent: talosbrain-installer/1.2" "$API_URL")" || fail_json "无法访问 GitHub Releases API（请检查网络或确认是否已发布正式 Release）"
 
-  RESOLVED_VERSION="$(printf '%s' "$REL_JSON" | grep -oE '"tag_name"[[:space:]]*:[[:space:]]*"[^"]+"' | head -n1 | sed -E 's/.*"([^"]+)"$/\1/')"
-  TAR_URL="$(printf '%s' "$REL_JSON" | grep -oE 'https://[^"]+talosbrain-bundle-[^"]+\.tar\.gz' | head -n1)"
-  SHA_URL="$(printf '%s' "$REL_JSON" | grep -oE 'https://[^"]+SHA256SUMS\.txt' | head -n1)"
+  RESOLVED_VERSION="$(printf '%s' "$REL_JSON" | grep -oE '"tag_name"[[:space:]]*:[[:space:]]*"[^"]+"' | sed -E 's/.*"([^"]+)"$/\1/' || true)"
+  [[ "$RESOLVED_VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || fail_json "Release tag 缺失或不明确"
+  BUNDLE_NAME="talosbrain-bundle-${RESOLVED_VERSION}.tar.gz"
+  DOWNLOAD_BASE="https://github.com/${REPO}/releases/download/${RESOLVED_VERSION}"
+  # Only accept one exact asset URL; unrelated/duplicate assets cannot select a different file.
+  ASSET_URLS="$(printf '%s' "$REL_JSON" | grep -oE '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]+"' | sed -E 's/.*"([^"]+)"$/\1/' || true)"
+  TAR_URL="${DOWNLOAD_BASE}/${BUNDLE_NAME}"
+  SHA_URL="${DOWNLOAD_BASE}/SHA256SUMS.txt"
+  [[ "$(printf '%s\n' "$ASSET_URLS" | grep -Fxc "$TAR_URL" || true)" == 1 ]] || fail_json "Release 缺少唯一的精确部署包资源"
+  [[ "$(printf '%s\n' "$ASSET_URLS" | grep -Fxc "$SHA_URL" || true)" == 1 ]] || fail_json "Release 缺少唯一的 SHA256SUMS.txt"
 
-  [[ -n "$TAR_URL" ]] || fail_json "未在 Release ($RESOLVED_VERSION) 中找到 .tar.gz 部署包"
-
-  ARCHIVE_PATH="${TMP_DIR}/$(basename "$TAR_URL")"
-  log "正在下载 $(basename "$TAR_URL")..."
+  ARCHIVE_PATH="${TMP_DIR}/${BUNDLE_NAME}"
+  log "正在下载 ${BUNDLE_NAME}..."
   curl -fsSL "$TAR_URL" -o "$ARCHIVE_PATH" || fail_json "下载部署包失败"
-
-  if [[ -n "$SHA_URL" ]]; then
-    SHA_FILE="${TMP_DIR}/SHA256SUMS.txt"
-    curl -fsSL "$SHA_URL" -o "$SHA_FILE" || fail_json "下载 SHA256SUMS.txt 失败"
-    EXPECTED="$(grep "$(basename "$ARCHIVE_PATH")" "$SHA_FILE" | awk '{print $1}' | head -n1)"
-    if [[ -n "$EXPECTED" ]]; then
-      if command -v shasum >/dev/null 2>&1; then
-        ACTUAL="$(shasum -a 256 "$ARCHIVE_PATH" | awk '{print $1}')"
-      else
-        ACTUAL="$(sha256sum "$ARCHIVE_PATH" | awk '{print $1}')"
-      fi
-      [[ "$ACTUAL" == "$EXPECTED" ]] || fail_json "SHA256 校验失败，文件可能已损坏"
-      log "SHA256 校验通过"
-    fi
+  SHA_FILE="${TMP_DIR}/SHA256SUMS.txt"
+  curl -fsSL "$SHA_URL" -o "$SHA_FILE" || fail_json "下载 SHA256SUMS.txt 失败"
+  EXPECTED="$(awk -v name="$BUNDLE_NAME" '
+    { sub(/\r$/, "") }
+    $2 == name || $2 == "*" name {
+      count++
+      if (NF != 2 || length($1) != 64 || $1 !~ /^[[:xdigit:]]+$/) invalid=1
+      hash=tolower($1)
+    }
+    END { if (count != 1 || invalid) exit 1; print hash }
+  ' "$SHA_FILE")" || fail_json "部署包必须有唯一、精确匹配的有效 SHA256 摘要"
+  if command -v shasum >/dev/null 2>&1; then
+    ACTUAL="$(shasum -a 256 "$ARCHIVE_PATH" | awk '{print $1}')"
+  elif command -v sha256sum >/dev/null 2>&1; then
+    ACTUAL="$(sha256sum "$ARCHIVE_PATH" | awk '{print $1}')"
+  else
+    fail_json "缺少 SHA256 校验工具"
   fi
+  [[ "$ACTUAL" == "$EXPECTED" ]] || fail_json "SHA256 校验失败，文件可能已损坏"
+  log "SHA256 校验通过"
+
 fi
 
 # 3. 解压
